@@ -3,6 +3,8 @@ name: ALAR build
 on:
   push:
   pull_request:
+  release:
+    types: [published]
 
 env:
   CARGO_TERM_COLOR: always
@@ -11,6 +13,8 @@ jobs:
   build_and_test_x86-64:
     name: Alar build x86-64
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     strategy:
       matrix:
         toolchain:
@@ -21,19 +25,27 @@ jobs:
       - run: rustup update ${{ matrix.toolchain }} && rustup default ${{ matrix.toolchain }}
       - run: cargo build --verbose
       - run: cargo test --verbose
-      - run: cargo build --release && file target/release/alar2 && ls -lh target/release/alar2
+      - run: cargo build --release && file target/release/alar && ls -lh target/release/alar
+      - name: Upload release binary
+        if: github.event_name == 'release' && matrix.toolchain == 'stable'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" target/release/alar
 
   build_and_test-aarch64:
     name: Alar build aarch64
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     strategy:
       matrix:
         toolchain:
           - stable
           - beta
-        include:
-          - arch: aarch64
-            distro: ubuntu22.04
+        arch: [aarch64]
+        distro: [ubuntu22.04]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: uraimo/run-on-arch-action@ac33288c3728ca72563c97b8b88dda5a65a84448 # v2
@@ -49,4 +61,13 @@ jobs:
             rustup update ${{ matrix.toolchain }} && rustup default ${{ matrix.toolchain }}
             cargo build --verbose
             cargo test --verbose
-            cargo build --release && file target/release/alar2 && ls -lh target/release/alar2
+            cargo build --release && file target/release/alar && ls -lh target/release/alar
+      - name: Upload release binary
+        if: github.event_name == 'release' && matrix.toolchain == 'stable'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cp target/release/alar target/release/alar-aarch64
+          gh release upload "$RELEASE_TAG" target/release/alar-aarch64
